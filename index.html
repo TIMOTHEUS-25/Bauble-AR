@@ -357,7 +357,7 @@
         return;
       }
       const [targetUrl, modelUrl, hdriUrl, songUrl] = files;
-      $("bar-text").textContent = "Starting camera…";
+      $("bar-text").textContent = "Almost ready…";
 
       // 2. Start the libraries, in order
       try { for (const u of libs) await addScript(u); }
@@ -378,6 +378,7 @@
           go();
         }, { once: true }));
       }
+      $("bar-text").textContent = "Starting camera…";
 
       // 3. Build the AR scene from the template
       const frag = $("scene-template").content.cloneNode(true);
