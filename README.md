@@ -3,6 +3,9 @@
 Scan the QR code on the bauble, allow the camera, point at the circle sticker, and a 3D model appears on it.
 Built with MindAR (image tracking) + A-Frame. No app needed.
 
+**Live URL (in the QR code, never change it):** https://timotheus-25.github.io/Bauble-AR/  
+Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
+
 ## Files
 
 | File | What it is |
@@ -11,7 +14,7 @@ Built with MindAR (image tracking) + A-Frame. No app needed.
 | `assets/target.mind` | The compiled sticker image (made with the MindAR compiler). |
 | `assets/model.glb` | Your 3D model. Keep it under about 5 MB. |
 | `qr/qr.png`, `qr/qr.svg` | The QR code for the live URL. |
-| `tools/` | Helper scripts (stay on your computer, not published). |
+| `tools/` | Helper scripts (stay on your computer, not published). Remake the QR with: `python3 tools/make_qr.py https://timotheus-25.github.io/Bauble-AR/ qr` (needs `pip install segno pillow opencv-python-headless`). |
 
 ## Updating things
 
@@ -36,7 +39,7 @@ The live site updates in about a minute. Phones may cache the old version, so re
 
 - **Never rename the GitHub repo** after printing the QR code. The repo name is part of the live URL and the QR code would stop working.
 - File names are case-sensitive online: `model.glb` is not `Model.GLB`.
-- Library versions are pinned (A-Frame 1.5.0, MindAR 1.2.5). Don't change them to "latest".
+- Library versions are pinned (A-Frame 1.5.0, MindAR 1.2.5, optional aframe-extras 7.4.0). Don't change them to "latest".
 
 ## The rigged character (Blender)
 
