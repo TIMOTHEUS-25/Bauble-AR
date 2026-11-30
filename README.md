@@ -1,0 +1,46 @@
+# Christmas Bauble AR
+
+Scan the QR code on the bauble, allow the camera, point at the circle sticker, and a 3D model appears on it.
+Built with MindAR (image tracking) + A-Frame. No app needed.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The AR page. Settings are at the top of the script. |
+| `assets/target.mind` | The compiled sticker image (made with the MindAR compiler). |
+| `assets/model.glb` | Your 3D model. Keep it under about 5 MB. |
+| `qr/qr.png`, `qr/qr.svg` | The QR code for the live URL. |
+| `tools/` | Helper scripts (stay on your computer, not published). |
+
+## Updating things
+
+**Swap in your real 3D model**
+1. Put it in `assets/` and name it exactly `model.glb` (all lowercase).
+2. In `index.html`, change `const USE_REAL_MODEL = false;` to `true`.
+3. Tweak `MODEL_SCALE`, `MODEL_POSITION`, `MODEL_ROTATION` at the top of the script.
+
+**Play a model animation**: follow the two "uncomment" steps in the `MODEL_ATTRIBUTES` section of `index.html`.
+
+**Change the sticker image**: compile a new `.mind` at https://hiukim.github.io/mind-ar-js-doc/tools/compile, replace `assets/target.mind`, and print the new sticker.
+
+**Publish a change**
+```
+git add -A
+git commit -m "Describe your change"
+git push
+```
+The live site updates in about a minute. Phones may cache the old version, so reload (or open in a private tab) when testing.
+
+## Important
+
+- **Never rename the GitHub repo** after printing the QR code. The repo name is part of the live URL and the QR code would stop working.
+- File names are case-sensitive online: `model.glb` is not `Model.GLB`.
+- Library versions are pinned (A-Frame 1.5.0, MindAR 1.2.5). Don't change them to "latest".
+
+## The rigged character (Blender)
+
+The rigged file lives in `blender/Baubel_Rigged.blend` (not published to GitHub). To export for the AR page:
+File > Export > glTF 2.0 (.glb), tick **Selected Objects** (select `Baubel_Rig` and `Mesh_0`), and under Data > Armature tick **Only Deform Bones**,
+and under Data > Material set **Images: JPEG** (quality about 80). Save it as `assets/model.glb`, then set `USE_REAL_MODEL = true` in `index.html`.
+The round body, collar, cap and loop are locked to the `Body` bone so they never move; only the arms, legs, fingers, head, jaw and face move.

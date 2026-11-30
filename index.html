@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Christmas Bauble AR</title>
+
+  <!-- Mobile settings: full width, no pinch-zoom -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b3d2e">
+
+  <!-- ============================================================
+       LIBRARIES (pinned to exact versions - do NOT change to "latest")
+       Versions taken from the official MindAR docs installation page.
+       A-Frame must load BEFORE MindAR.
+       ============================================================ -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <!-- OPTIONAL: only needed if your GLB has animations (see MODEL_ATTRIBUTES below).
+       Uncomment this line to enable the animation-mixer component.
+       (7.4.0 is the newest aframe-extras built for A-Frame 1.5.0's three.js; 7.5+ targets A-Frame 1.6+.) -->
+  <!-- <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script> -->
+
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #0b3d2e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+    #ar-container { position: fixed; inset: 0; overflow: hidden; }
+
+    /* ---------- Loading screen ---------- */
+    #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 24px;
+      background: radial-gradient(circle at 50% 35%, #145a43, #0b3d2e 70%); color: #fff;
+      transition: opacity .5s ease; }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    .bauble { width: 84px; height: 84px; border-radius: 50%; position: relative;
+      background: radial-gradient(circle at 32% 28%, #ff8a8a, #d62828 55%, #8f1111);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: swing 1.6s ease-in-out infinite alternate; transform-origin: 50% -40px; }
+    .bauble::before { content: ""; position: absolute; top: -14px; left: 50%; width: 22px; height: 16px; margin-left: -11px;
+      background: #e8c14a; border-radius: 4px 4px 0 0; }
+    @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+    #loading h1 { font-size: 22px; margin: 36px 0 8px; }
+    #loading p { font-size: 15px; margin: 0; opacity: .85; max-width: 280px; line-height: 1.4; }
+
+    /* ---------- Instruction overlay ---------- */
+    #instructions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; pointer-events: none;
+      padding: 20px 20px calc(28px + env(safe-area-inset-bottom)); text-align: center; color: #fff;
+      background: linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,0));
+      font-size: 17px; line-height: 1.4; text-shadow: 0 1px 4px rgba(0,0,0,.6);
+      opacity: 0; transition: opacity .4s ease; }
+    #instructions.show { opacity: 1; }
+
+    /* ---------- Error message ---------- */
+    #error { position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; padding: 28px; background: #0b3d2e; color: #fff; }
+    #error.show { display: flex; }
+    #error h2 { margin: 0 0 10px; font-size: 21px; }
+    #error p { margin: 0; max-width: 300px; line-height: 1.45; opacity: .9; }
+  </style>
+</head>
+
+<body>
+
+  <!-- Loading screen (hidden automatically when the camera + tracker are ready) -->
+  <div id="loading">
+    <div class="bauble"></div>
+    <h1>Getting your bauble ready&hellip;</h1>
+    <p>Your phone will ask to use the camera. Tap <b>Allow</b>.</p>
+  </div>
+
+  <!-- Instruction overlay (shown until the sticker is found) -->
+  <div id="instructions">Allow camera access, then point your phone at the circle on the bauble.</div>
+
+  <!-- Error message (camera blocked, etc.) -->
+  <div id="error">
+    <h2>Oops!</h2>
+    <p id="error-text">We couldn't start the camera. Please allow camera access in your browser settings and reload this page.</p>
+  </div>
+
+  <div id="ar-container">
+    <!-- MindAR scene. imageTargetSrc = your compiled target.
+         We turn off MindAR's built-in loading/scanning UI because we use our own above. -->
+    <a-scene
+      mindar-image="imageTargetSrc: assets/target.mind; autoStart: true; uiLoading: no; uiScanning: no; uiError: no;"
+      color-space="sRGB"
+      renderer="colorManagement: true, physicallyCorrectLights"
+      embedded
+      vr-mode-ui="enabled: false"
+      device-orientation-permission-ui="enabled: false">
+
+      <!-- Lights so the 3D model is visible and looks nice -->
+      <a-light type="ambient" color="#ffffff" intensity="1.2"></a-light>
+      <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 2"></a-light>
+
+      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+      <!-- Everything inside this entity is tracked to the sticker (target index 0).
+           The model itself is created by the script below. -->
+      <a-entity id="target" mindar-image-target="targetIndex: 0"></a-entity>
+    </a-scene>
+  </div>
+
+  <script>
+    /* =====================================================================
+       EDIT ME - settings for your 3D model
+       ---------------------------------------------------------------------
+       Units: the sticker image is 1 unit WIDE. So a model with scale "1 1 1"
+       that is 1 unit wide will be exactly as wide as the sticker.
+       Position: "x y z"  ->  x = right/left, y = up/down, z = out of the sticker
+                 toward you (use z to lift the model off the surface).
+       Rotation: "x y z" in DEGREES. Try "90 0 0" if your model lies flat.
+       ===================================================================== */
+
+    // >>> THE ONE-LINE SWAP: change false to true once assets/model.glb is added <<<
+    const USE_REAL_MODEL = false;
+
+    const MODEL_SRC      = "assets/model.glb";  // your 3D model file (lowercase name!)
+    const MODEL_SCALE    = "1 1 1";             // make bigger/smaller, e.g. "0.5 0.5 0.5" or "2 2 2"
+    const MODEL_POSITION = "0 0 0.25";          // move the model (z lifts it off the sticker)
+    const MODEL_ROTATION = "0 0 0";             // turn the model, in degrees
+
+    /* ---------------------------------------------------------------------
+       OPTIONAL: PLAY A GLB ANIMATION
+       If your model has an animation:
+         1. Uncomment the aframe-extras <script> line in the <head> above.
+         2. Uncomment the animation-mixer line below.
+       "clip: *" plays all animations; or use a clip name, e.g. "clip: Dance".
+       --------------------------------------------------------------------- */
+    const MODEL_ATTRIBUTES = {
+      // "animation-mixer": "clip: *; loop: repeat",
+    };
+
+    /* ---------------------------------------------------------------------
+       Placeholder (a red bauble-like sphere) shown until you switch to the
+       real model. Handy for testing that tracking works.
+       --------------------------------------------------------------------- */
+    const PLACEHOLDER_HTML = `
+      <a-sphere radius="0.3" color="#d62828" metalness="0.4" roughness="0.3"
+                animation="property: rotation; to: 0 360 0; dur: 6000; easing: linear; loop: true"></a-sphere>
+      <a-box width="0.16" height="0.1" depth="0.16" color="#e8c14a" position="0 0.34 0"></a-box>
+    `;
+
+    /* =================== Below here: no need to edit =================== */
+
+    const target = document.getElementById("target");
+    const loading = document.getElementById("loading");
+    const instructions = document.getElementById("instructions");
+    const errorBox = document.getElementById("error");
+    const errorText = document.getElementById("error-text");
+
+    // Build the model (real or placeholder)
+    if (USE_REAL_MODEL) {
+      const m = document.createElement("a-gltf-model");
+      m.setAttribute("src", MODEL_SRC);
+      m.setAttribute("scale", MODEL_SCALE);
+      m.setAttribute("position", MODEL_POSITION);
+      m.setAttribute("rotation", MODEL_ROTATION);
+      for (const [name, value] of Object.entries(MODEL_ATTRIBUTES)) m.setAttribute(name, value);
+      m.addEventListener("model-error", () => {
+        console.error("Could not load", MODEL_SRC);
+        showError("The 3D model could not be loaded. Check that " + MODEL_SRC + " exists and the name is spelled exactly right.");
+      });
+      target.appendChild(m);
+    } else {
+      const g = document.createElement("a-entity");
+      g.setAttribute("scale", MODEL_SCALE);
+      g.setAttribute("position", MODEL_POSITION);
+      g.setAttribute("rotation", MODEL_ROTATION);
+      g.innerHTML = PLACEHOLDER_HTML;
+      target.appendChild(g);
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorBox.classList.add("show");
+      loading.classList.add("hidden");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const scene = document.querySelector("a-scene");
+
+      // Camera + target are ready: hide loading screen, show instructions
+      scene.addEventListener("arReady", () => {
+        loading.classList.add("hidden");
+        instructions.classList.add("show");
+      });
+
+      // Camera blocked / not available
+      scene.addEventListener("arError", () => {
+        let msg = "We couldn't start the camera. Please allow camera access in your browser settings and reload this page.";
+        if (!window.isSecureContext) msg = "This page must be opened over HTTPS to use the camera.";
+        showError(msg);
+      });
+
+      // Sticker found / lost
+      target.addEventListener("targetFound", () => instructions.classList.remove("show"));
+      target.addEventListener("targetLost", () => instructions.classList.add("show"));
+    });
+  </script>
+</body>
+</html>

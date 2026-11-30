@@ -1,0 +1,6 @@
+.DS_Store
+# Helper scripts stay on your computer and are NOT published
+tools/
+node_modules/
+# Blender working files (not published)
+blender/
