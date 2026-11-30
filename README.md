@@ -13,6 +13,7 @@ Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
 | `index.html` | The AR page. Settings are at the top of the script. |
 | `assets/target.mind` | The compiled sticker image (made with the MindAR compiler). |
 | `assets/model.glb` | Your 3D model. Keep it under about 5 MB. |
+| `assets/song.mp3` | The music (same length as the dance). |
 | `qr/qr.png`, `qr/qr.svg` | The QR code for the live URL. |
 | `tools/` | Helper scripts (stay on your computer, not published). Remake the QR with: `python3 tools/make_qr.py https://timotheus-25.github.io/Bauble-AR/ qr` (needs `pip install segno pillow opencv-python-headless`). |
 
@@ -23,7 +24,7 @@ Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
 2. In `index.html`, change `const USE_REAL_MODEL = false;` to `true`.
 3. Tweak `MODEL_SCALE`, `MODEL_POSITION`, `MODEL_ROTATION` at the top of the script.
 
-**Play a model animation**: follow the two "uncomment" steps in the `MODEL_ATTRIBUTES` section of `index.html`.
+**Music and dance**: `assets/song.mp3` plays when the sticker is found and pauses when it's lost. The dance in `model.glb` is kept in step with the song, so keep both the same length. Phones need one tap on the screen before sound can play; the page shows a "Tap the screen for music" hint.
 
 **Change the sticker image**: compile a new `.mind` at https://hiukim.github.io/mind-ar-js-doc/tools/compile, replace `assets/target.mind`, and print the new sticker.
 

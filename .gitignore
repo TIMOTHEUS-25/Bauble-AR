@@ -4,3 +4,11 @@ tools/
 node_modules/
 # Blender working files (not published)
 blender/
+audio/
+
+# Project bag folders (working files, not published)
+00_Brief/
+03_Blender/
+05_Exports/
+_Archive/
+PROJECT.md

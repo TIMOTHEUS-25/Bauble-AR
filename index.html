@@ -18,10 +18,10 @@
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 
-  <!-- OPTIONAL: only needed if your GLB has animations (see MODEL_ATTRIBUTES below).
-       Uncomment this line to enable the animation-mixer component.
+  <!-- Plays the dance animation inside model.glb (the animation-mixer component).
+       If you ever use a model WITHOUT animation, you can comment this line out.
        (7.4.0 is the newest aframe-extras built for A-Frame 1.5.0's three.js; 7.5+ targets A-Frame 1.6+.) -->
-  <!-- <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script> -->
+  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
 
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
@@ -52,6 +52,16 @@
       opacity: 0; transition: opacity .4s ease; }
     #instructions.show { opacity: 1; }
 
+    /* ---------- Music button ---------- */
+    #sound { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 60; border: 0;
+      width: 46px; height: 46px; border-radius: 50%; font-size: 22px; color: #fff; background: rgba(0,0,0,.45);
+      display: none; align-items: center; justify-content: center; touch-action: manipulation; }
+    #sound.show { display: flex; }
+    #tap-hint { position: fixed; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
+      z-index: 55; pointer-events: none; padding: 10px 16px; border-radius: 22px; white-space: nowrap;
+      background: rgba(0,0,0,.6); color: #fff; font-size: 15px; display: none; }
+    #tap-hint.show { display: block; }
+
     /* ---------- Error message ---------- */
     #error { position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column; align-items: center;
       justify-content: center; text-align: center; padding: 28px; background: #0b3d2e; color: #fff; }
@@ -72,6 +82,11 @@
 
   <!-- Instruction overlay (shown until the sticker is found) -->
   <div id="instructions">Allow camera access, then point your phone at the circle on the bauble.</div>
+
+  <!-- Music on/off (phones only allow sound after a tap) -->
+  <button id="sound" aria-label="Music on or off">&#128266;</button>
+  <div id="tap-hint">&#127925; Tap the screen for music</div>
+  <audio id="song" src="assets/song.mp3" loop preload="auto" playsinline></audio>
 
   <!-- Error message (camera blocked, etc.) -->
   <div id="error">
@@ -114,22 +129,22 @@
        ===================================================================== */
 
     // >>> THE ONE-LINE SWAP: change false to true once assets/model.glb is added <<<
-    const USE_REAL_MODEL = false;
+    const USE_REAL_MODEL = true;
 
     const MODEL_SRC      = "assets/model.glb";  // your 3D model file (lowercase name!)
-    const MODEL_SCALE    = "1 1 1";             // make bigger/smaller, e.g. "0.5 0.5 0.5" or "2 2 2"
-    const MODEL_POSITION = "0 0 0.25";          // move the model (z lifts it off the sticker)
+    const MODEL_SCALE    = "0.35 0.35 0.35";             // make bigger/smaller, e.g. "0.5 0.5 0.5" or "2 2 2"
+    const MODEL_POSITION = "0 0.05 0.22";          // move the model (z lifts it off the sticker)
     const MODEL_ROTATION = "0 0 0";             // turn the model, in degrees
 
     /* ---------------------------------------------------------------------
-       OPTIONAL: PLAY A GLB ANIMATION
-       If your model has an animation:
-         1. Uncomment the aframe-extras <script> line in the <head> above.
-         2. Uncomment the animation-mixer line below.
+       GLB ANIMATION (the dance)
+       The aframe-extras script in the head plus the animation-mixer line
+       below play the animation inside model.glb. To turn the dance off,
+       put // in front of the animation-mixer line.
        "clip: *" plays all animations; or use a clip name, e.g. "clip: Dance".
        --------------------------------------------------------------------- */
     const MODEL_ATTRIBUTES = {
-      // "animation-mixer": "clip: *; loop: repeat",
+      "animation-mixer": "clip: *; loop: repeat",
     };
 
     /* ---------------------------------------------------------------------
@@ -194,9 +209,53 @@
         showError(msg);
       });
 
+      // ---------- Music + dance, kept in step ----------
+      // The song and the dance are the same length (about 45 s). The dance is
+      // always lined up with the song's position, so they never drift apart.
+      // Losing the sticker pauses the song; finding it again carries on from there.
+      const song = document.getElementById("song");
+      const soundBtn = document.getElementById("sound");
+      const tapHint = document.getElementById("tap-hint");
+      let musicOn = true, found = false;
+
+      function syncDance() {
+        const m = target.querySelector("a-gltf-model");
+        const mix = m && m.components["animation-mixer"];
+        if (!mix || !mix.mixer || !mix.activeActions.length) return;
+        const action = mix.activeActions[0];
+        const songPos = song.currentTime % action.getClip().duration;
+        if (Math.abs(action.time - songPos) > 0.1) mix.mixer.setTime(songPos);
+      }
+      song.addEventListener("playing", syncDance);
+      song.addEventListener("timeupdate", syncDance);   // a few times a second
+
+      function startMusic() {
+        if (!musicOn || !found) return;
+        song.play().then(() => tapHint.classList.remove("show"))
+                   .catch(() => tapHint.classList.add("show"));   // phone wants a tap first
+      }
+
+      // Phones only allow sound after a tap. Any tap starts the song (or, if the
+      // sticker hasn't been found yet, unlocks it so it can start later by itself).
+      function onTap(e) {
+        if (soundBtn.contains(e.target) || !song.paused) return;
+        if (found && musicOn) startMusic();
+        else { song.play().catch(() => {}); song.pause(); }
+      }
+      document.addEventListener("touchend", onTap);
+      document.addEventListener("click", onTap);
+
+      scene.addEventListener("arReady", () => soundBtn.classList.add("show"));
+      soundBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        musicOn = !musicOn;
+        soundBtn.innerHTML = musicOn ? "&#128266;" : "&#128263;";
+        if (musicOn) startMusic(); else { song.pause(); tapHint.classList.remove("show"); }
+      });
+
       // Sticker found / lost
-      target.addEventListener("targetFound", () => instructions.classList.remove("show"));
-      target.addEventListener("targetLost", () => instructions.classList.add("show"));
+      target.addEventListener("targetFound", () => { found = true; instructions.classList.remove("show"); startMusic(); });
+      target.addEventListener("targetLost", () => { found = false; instructions.classList.add("show"); song.pause(); tapHint.classList.remove("show"); });
     });
   </script>
 </body>
