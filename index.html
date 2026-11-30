@@ -23,6 +23,11 @@
        (7.4.0 is the newest aframe-extras built for A-Frame 1.5.0's three.js; 7.5+ targets A-Frame 1.6+.) -->
   <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
 
+  <!-- HDRI lighting: the three.js HDR loader is pinned to r158, the three.js version
+       inside A-Frame 1.5.0. "three" points at a small helper that hands the loader
+       A-Frame's own copy of three.js. -->
+  <script type="importmap">{ "imports": { "three": "./assets/three-shim.js" } }</script>
+
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       background: #0b3d2e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -109,6 +114,8 @@
     <div class="row"><label for="a-z">Out from sticker</label><input type="range" id="a-z" min="-0.5" max="2" step="0.005"><span class="val" id="v-z"></span></div>
     <div class="row"><label for="a-ry">Turn</label><input type="range" id="a-ry" min="-180" max="180" step="1"><span class="val" id="v-ry"></span></div>
     <div class="row"><label for="a-rx">Tilt</label><input type="range" id="a-rx" min="-180" max="180" step="1"><span class="val" id="v-rx"></span></div>
+    <div class="row"><label for="a-env">Reflections</label><input type="range" id="a-env" min="0" max="3" step="0.05"><span class="val" id="v-env"></span></div>
+    <div class="row"><label for="a-exp">Brightness</label><input type="range" id="a-exp" min="0.4" max="2.5" step="0.05"><span class="val" id="v-exp"></span></div>
     <div class="info">Sticker width: <input type="number" id="a-sticker" min="1" step="0.5" inputmode="decimal"> cm
       &rarr; model is about <b id="v-cm">&hellip;</b></div>
     <button id="a-copy">Copy settings</button><button id="a-reset">Reset</button>
@@ -133,8 +140,9 @@
       device-orientation-permission-ui="enabled: false">
 
       <!-- Lights so the 3D model is visible and looks nice -->
-      <a-light type="ambient" color="#ffffff" intensity="1.2"></a-light>
-      <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 2"></a-light>
+      <!-- (When the HDRI loads, these are dimmed to the HDRI_* light levels set in the script.) -->
+      <a-light id="ambient-light" type="ambient" color="#ffffff" intensity="1.2"></a-light>
+      <a-light id="key-light" type="directional" color="#ffffff" intensity="1.5" position="1 2 2"></a-light>
 
       <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -162,6 +170,20 @@
     const MODEL_SCALE    = "1.146 1.146 1.146";    // make bigger/smaller, e.g. "0.5 0.5 0.5" or "2 2 2"
     const MODEL_POSITION = "0 0.005 -0.5";         // move the model (z lifts it off the sticker; negative sinks it in)
     const MODEL_ROTATION = "0 0 0";             // turn the model, in degrees
+
+    /* ---------------------------------------------------------------------
+       LIGHTING (HDRI)
+       An HDRI is a 360° photo of a lit room. The model is lit by it and
+       reflects it, which looks much more real than plain lights. It is NOT
+       shown as a background (the camera view stays behind the model).
+       Current HDRI: "Christmas Photo Studio 02" from polyhaven.com (CC0, free).
+       To swap it: download another 1K .hdr from polyhaven.com, save it as
+       assets/environment.hdr.
+       --------------------------------------------------------------------- */
+    const HDRI_SRC         = "assets/environment.hdr";  // set to "" to turn the HDRI off
+    const HDRI_STRENGTH    = 1.0;   // how strong the HDRI light/reflections are (try 0.5 to 2)
+    const HDRI_EXPOSURE    = 1.3;   // overall brightness (try 0.8 to 2)
+    const HDRI_EXTRA_LIGHT = 0.6;   // the extra spotlight-style light on top of the HDRI (0 = off)
 
     /* ---------------------------------------------------------------------
        GLB ANIMATION (the dance)
@@ -215,6 +237,20 @@
       target.appendChild(g);
     }
 
+    // HDRI lighting. The HDRI file itself is loaded by the small module script at
+    // the bottom of the page, which then calls applyLighting().
+    let hdriStrength = HDRI_STRENGTH, hdriReady = false;
+    function applyLighting() {
+      if (!hdriReady) return;
+      modelEl.object3D.traverse((o) => {
+        if (!o.material) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((mat) => {
+          if ("envMapIntensity" in mat) mat.envMapIntensity = hdriStrength;
+        });
+      });
+    }
+    modelEl.addEventListener("model-loaded", applyLighting);
+
     function showError(msg) {
       errorText.textContent = msg;
       errorBox.classList.add("show");
@@ -224,15 +260,20 @@
     /* ---------------------------------------------------------------------
        ADJUST MODE: open the page with ?adjust on the end, e.g.
        https://timotheus-25.github.io/Bauble-AR/?adjust
-       Sliders move/resize the model live while it sits on the sticker. Tap
-       "Copy settings" and paste the three lines over the EDIT ME lines above.
+       Sliders move/resize the model and change the lighting live while it sits
+       on the sticker. Tap "Copy settings" and paste the lines over the matching
+       MODEL_... and HDRI_... lines above.
        Your slider positions are remembered on that phone until you tap Reset.
        --------------------------------------------------------------------- */
     if (new URLSearchParams(location.search).has("adjust")) {
       const $ = (id) => document.getElementById(id);
       const nums = (s) => s.trim().split(/\s+/).map(Number);
-      const fromFile = () => ({ scale: nums(MODEL_SCALE)[0], pos: nums(MODEL_POSITION), rot: nums(MODEL_ROTATION), cm: 6 });
-      let st = Object.assign(fromFile(), JSON.parse(localStorage.getItem("baubleAdjust") || "{}"));
+      const fromFile = () => ({ scale: nums(MODEL_SCALE)[0], pos: nums(MODEL_POSITION), rot: nums(MODEL_ROTATION), cm: 6,
+                                env: HDRI_STRENGTH, exp: HDRI_EXPOSURE });
+      // Remembered slider positions are only used while the page's own settings are unchanged
+      const base = JSON.stringify(fromFile());
+      const saved = JSON.parse(localStorage.getItem("baubleAdjust") || "{}");
+      let st = saved.base === base ? saved : fromFile();
       let size = null;   // model width/height at scale 1, in sticker widths
 
       // Size slider is logarithmic (0.01 .. 10) so small and big models are both easy to set
@@ -260,17 +301,22 @@
         modelEl.setAttribute("rotation", rot.join(" "));
         $("v-scale").textContent = s; $("v-x").textContent = x; $("v-y").textContent = y; $("v-z").textContent = z;
         $("v-ry").textContent = rot[1] + "°"; $("v-rx").textContent = rot[0] + "°";
+        const env = Math.round(st.env * 100) / 100, exp = Math.round(st.exp * 100) / 100;
+        $("v-env").textContent = env; $("v-exp").textContent = exp;
+        hdriStrength = env; applyLighting(); window.adjustExposure = exp;
+        const sc = document.querySelector("a-scene"); if (sc.renderer && hdriReady) sc.renderer.toneMappingExposure = exp;
         $("v-cm").textContent = size
           ? `${(size.x * s * st.cm).toFixed(1)} cm wide × ${(size.y * s * st.cm).toFixed(1)} cm tall` : "(loading…)";
         $("a-out").textContent =
-          `const MODEL_SCALE    = "${s} ${s} ${s}";\nconst MODEL_POSITION = "${x} ${y} ${z}";\nconst MODEL_ROTATION = "${rot.join(" ")}";`;
-        localStorage.setItem("baubleAdjust", JSON.stringify(st));
+          `const MODEL_SCALE    = "${s} ${s} ${s}";\nconst MODEL_POSITION = "${x} ${y} ${z}";\nconst MODEL_ROTATION = "${rot.join(" ")}";\nconst HDRI_STRENGTH    = ${env};\nconst HDRI_EXPOSURE    = ${exp};`;
+        localStorage.setItem("baubleAdjust", JSON.stringify(Object.assign({}, st, { base })));
       }
 
       function fillSliders() {
         $("a-scale").value = toSlider(st.scale);
         $("a-x").value = st.pos[0]; $("a-y").value = st.pos[1]; $("a-z").value = st.pos[2];
         $("a-rx").value = st.rot[0]; $("a-ry").value = st.rot[1]; $("a-sticker").value = st.cm;
+        $("a-env").value = st.env; $("a-exp").value = st.exp;
       }
 
       $("a-scale").oninput = (e) => { st.scale = fromSlider(+e.target.value); apply(); };
@@ -279,6 +325,8 @@
       $("a-z").oninput = (e) => { st.pos[2] = +e.target.value; apply(); };
       $("a-rx").oninput = (e) => { st.rot[0] = +e.target.value; apply(); };
       $("a-ry").oninput = (e) => { st.rot[1] = +e.target.value; apply(); };
+      $("a-env").oninput = (e) => { st.env = +e.target.value; apply(); };
+      $("a-exp").oninput = (e) => { st.exp = +e.target.value; apply(); };
       $("a-sticker").oninput = (e) => { if (+e.target.value > 0) { st.cm = +e.target.value; apply(); } };
       $("a-reset").onclick = () => { localStorage.removeItem("baubleAdjust"); st = fromFile(); fillSliders(); apply(); };
       $("a-copy").onclick = () => {
@@ -360,6 +408,30 @@
       target.addEventListener("targetFound", () => { found = true; instructions.classList.remove("show"); startMusic(); });
       target.addEventListener("targetLost", () => { found = false; instructions.classList.add("show"); song.pause(); tapHint.classList.remove("show"); });
     });
+  </script>
+
+  <!-- Loads the HDRI (see LIGHTING settings above). If it can't load, for example on
+       a very old phone, the model still shows with the normal lights. -->
+  <script type="module">
+    import { RGBELoader } from "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/loaders/RGBELoader.js";
+
+    const scene = document.querySelector("a-scene");
+    function loadHDRI() {
+      if (!HDRI_SRC) return;
+      const T = AFRAME.THREE, renderer = scene.renderer;
+      new RGBELoader().load(HDRI_SRC, (hdr) => {
+        const pmrem = new T.PMREMGenerator(renderer);
+        scene.object3D.environment = pmrem.fromEquirectangular(hdr).texture;
+        hdr.dispose(); pmrem.dispose();
+        renderer.toneMapping = T.ACESFilmicToneMapping;   // softens bright highlights, like a camera
+        renderer.toneMappingExposure = window.adjustExposure ?? HDRI_EXPOSURE;
+        document.getElementById("ambient-light").setAttribute("intensity", 0);
+        document.getElementById("key-light").setAttribute("intensity", HDRI_EXTRA_LIGHT);
+        hdriReady = true;
+        applyLighting();
+      }, undefined, (err) => console.warn("HDRI could not be loaded, using normal lights.", err));
+    }
+    if (scene.hasLoaded) loadHDRI(); else scene.addEventListener("loaded", loadHDRI);
   </script>
 </body>
 </html>

@@ -14,6 +14,8 @@ Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
 | `assets/target.mind` | The compiled sticker image (made with the MindAR compiler). |
 | `assets/model.glb` | Your 3D model. Keep it under about 5 MB. |
 | `assets/song.mp3` | The music (same length as the dance). |
+| `assets/environment.hdr` | The HDRI that lights the model ("Christmas Photo Studio 02", polyhaven.com, CC0). |
+| `assets/three-shim.js` | Small helper that lets the HDRI loader work. Don't edit. |
 | `qr/qr.png`, `qr/qr.svg` | The QR code for the live URL. |
 | `tools/` | Helper scripts (stay on your computer, not published). Remake the QR with: `python3 tools/make_qr.py https://timotheus-25.github.io/Bauble-AR/ qr` (needs `pip install segno pillow opencv-python-headless`). |
 
@@ -27,8 +29,10 @@ Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
 **Resize or move the model (on your phone)**
 1. Open https://timotheus-25.github.io/Bauble-AR/?adjust on your phone and point it at the sticker.
 2. Use the sliders. Enter your sticker's real width in cm to see the model's real size.
-3. Tap **Copy settings** and paste the three lines over the `MODEL_SCALE` / `MODEL_POSITION` / `MODEL_ROTATION` lines in `index.html`, then publish (below).
+3. Tap **Copy settings** and paste the lines over the matching `MODEL_...` / `HDRI_...` lines in `index.html`, then publish (below).
 Only people with `?adjust` on the end see the sliders; the QR code doesn't include it.
+
+**Lighting (HDRI)**: the model is lit by `assets/environment.hdr`. Tweak `HDRI_STRENGTH` (reflections) and `HDRI_EXPOSURE` (brightness) in `index.html`, or use the Reflections/Brightness sliders in `?adjust` mode. To swap the HDRI, download a 1K `.hdr` from polyhaven.com and save it as `assets/environment.hdr`. Set `HDRI_SRC = ""` to turn it off.
 
 **Music and dance**: `assets/song.mp3` plays when the sticker is found and pauses when it's lost. The dance in `model.glb` is kept in step with the song, so keep both the same length. Phones need one tap on the screen before sound can play; the page shows a "Tap the screen for music" hint.
 
