@@ -10,18 +10,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b3d2e">
 
-  <!-- ============================================================
-       LIBRARIES (pinned to exact versions - do NOT change to "latest")
-       Versions taken from the official MindAR docs installation page.
-       A-Frame must load BEFORE MindAR.
-       ============================================================ -->
-  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
-
-  <!-- Plays the dance animation inside model.glb (the animation-mixer component).
-       If you ever use a model WITHOUT animation, you can comment this line out.
-       (7.4.0 is the newest aframe-extras built for A-Frame 1.5.0's three.js; 7.5+ targets A-Frame 1.6+.) -->
-  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
+  <!-- The libraries (A-Frame, MindAR, aframe-extras) are listed in the script at the
+       bottom (LIBRARIES). They are downloaded there so the loading bar can show progress. -->
 
   <!-- HDRI lighting: the three.js HDR loader is pinned to r158, the three.js version
        inside A-Frame 1.5.0. "three" points at a small helper that hands the loader
@@ -46,26 +36,34 @@
     .bauble::before { content: ""; position: absolute; top: -14px; left: 50%; width: 22px; height: 16px; margin-left: -11px;
       background: #e8c14a; border-radius: 4px 4px 0 0; }
     @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
-    #loading h1 { font-size: 22px; margin: 36px 0 8px; }
+    #loading h1 { font-size: 22px; margin: 36px 0 0; }
     #loading p { font-size: 15px; margin: 0; opacity: .85; max-width: 280px; line-height: 1.4; }
+    .bar { width: 230px; height: 10px; margin: 20px auto 8px; border-radius: 5px; overflow: hidden;
+      background: rgba(255,255,255,.18); }
+    #bar-fill { width: 0%; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #e8c14a, #ffe08a);
+      transition: width .25s ease; }
+    #bar-text { font-size: 14px; margin-bottom: 16px; opacity: .85; font-variant-numeric: tabular-nums; }
 
     /* ---------- Instruction overlay ---------- */
     #instructions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; pointer-events: none;
-      padding: 20px 20px calc(28px + env(safe-area-inset-bottom)); text-align: center; color: #fff;
+      padding: 20px 20px calc(70px + env(safe-area-inset-bottom)); text-align: center; color: #fff;
       background: linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,0));
       font-size: 17px; line-height: 1.4; text-shadow: 0 1px 4px rgba(0,0,0,.6);
       opacity: 0; transition: opacity .4s ease; }
     #instructions.show { opacity: 1; }
 
-    /* ---------- Music button ---------- */
+    /* ---------- Music button + "tap for music" message ---------- */
     #sound { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 60; border: 0;
       width: 46px; height: 46px; border-radius: 50%; font-size: 22px; color: #fff; background: rgba(0,0,0,.45);
       display: none; align-items: center; justify-content: center; touch-action: manipulation; }
     #sound.show { display: flex; }
-    #tap-hint { position: fixed; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
-      z-index: 55; pointer-events: none; padding: 10px 16px; border-radius: 22px; white-space: nowrap;
-      background: rgba(0,0,0,.6); color: #fff; font-size: 15px; display: none; }
-    #tap-hint.show { display: block; }
+    #music-hint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      z-index: 56; pointer-events: none; padding: 10px 18px; border-radius: 22px; white-space: nowrap;
+      background: rgba(0,0,0,.65); color: #fff; font-size: 16px; font-weight: 600; display: none;
+      animation: pulse 1.6s ease-in-out infinite; }
+    #music-hint.show { display: block; }
+    @keyframes pulse { 50% { opacity: .6; } }
+    body.adjusting #music-hint { bottom: auto; top: calc(70px + env(safe-area-inset-top)); }
 
     /* ---------- Adjust mode (open the page with ?adjust at the end) ---------- */
     #adjust { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 52vh; overflow-y: auto;
@@ -91,20 +89,22 @@
 
 <body>
 
-  <!-- Loading screen (hidden automatically when the camera + tracker are ready) -->
+  <!-- Loading screen with progress bar (hidden automatically when the camera is ready) -->
   <div id="loading">
     <div class="bauble"></div>
     <h1>Getting your bauble ready&hellip;</h1>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <div id="bar-text">Loading&hellip; 0%</div>
     <p>Your phone will ask to use the camera. Tap <b>Allow</b>.</p>
   </div>
 
   <!-- Instruction overlay (shown until the sticker is found) -->
   <div id="instructions">Allow camera access, then point your phone at the circle on the bauble.</div>
 
-  <!-- Music on/off (phones only allow sound after a tap) -->
+  <!-- Music on/off, and the message shown while the phone still needs a tap before it allows sound -->
   <button id="sound" aria-label="Music on or off">&#128266;</button>
-  <div id="tap-hint">&#127925; Tap the screen for music</div>
-  <audio id="song" src="assets/song.mp3" loop preload="auto" playsinline></audio>
+  <div id="music-hint">&#127925; Tap screen to play music</div>
+  <audio id="song" loop preload="auto" playsinline></audio>
 
   <!-- Adjust mode: only shown when the address ends in ?adjust -->
   <div id="adjust" hidden>
@@ -122,17 +122,19 @@
     <pre id="a-out"></pre>
   </div>
 
-  <!-- Error message (camera blocked, etc.) -->
+  <!-- Error message (camera blocked, download failed, etc.) -->
   <div id="error">
     <h2>Oops!</h2>
     <p id="error-text">We couldn't start the camera. Please allow camera access in your browser settings and reload this page.</p>
   </div>
 
-  <div id="ar-container">
-    <!-- MindAR scene. imageTargetSrc = your compiled target.
-         We turn off MindAR's built-in loading/scanning UI because we use our own above. -->
+  <div id="ar-container"></div>
+
+  <!-- The AR scene. The script below fills in the files and adds it to the page
+       once everything has downloaded. We turn off MindAR's built-in loading/scanning
+       UI because we use our own. -->
+  <template id="scene-template">
     <a-scene
-      mindar-image="imageTargetSrc: assets/target.mind; autoStart: true; uiLoading: no; uiScanning: no; uiError: no;"
       color-space="sRGB"
       renderer="colorManagement: true, physicallyCorrectLights"
       embedded
@@ -147,10 +149,10 @@
       <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
       <!-- Everything inside this entity is tracked to the sticker (target index 0).
-           The model itself is created by the script below. -->
+           The model itself is added by the script below. -->
       <a-entity id="target" mindar-image-target="targetIndex: 0"></a-entity>
     </a-scene>
-  </div>
+  </template>
 
   <script>
     /* =====================================================================
@@ -171,6 +173,9 @@
     const MODEL_POSITION = "0 0.005 -0.5";         // move the model (z lifts it off the sticker; negative sinks it in)
     const MODEL_ROTATION = "0 0 0";             // turn the model, in degrees
 
+    const TARGET_SRC     = "assets/target.mind";   // the compiled sticker image
+    const SONG_SRC       = "assets/song.mp3";      // the music ("" = no music)
+
     /* ---------------------------------------------------------------------
        LIGHTING (HDRI)
        An HDRI is a 360° photo of a lit room. The model is lit by it and
@@ -187,9 +192,9 @@
 
     /* ---------------------------------------------------------------------
        GLB ANIMATION (the dance)
-       The aframe-extras script in the head plus the animation-mixer line
-       below play the animation inside model.glb. To turn the dance off,
-       put // in front of the animation-mixer line.
+       aframe-extras (in LIBRARIES below) plus the animation-mixer line here
+       play the animation inside model.glb. To turn the dance off, put // in
+       front of the animation-mixer line.
        "clip: *" plays all animations; or use a clip name, e.g. "clip: Dance".
        --------------------------------------------------------------------- */
     const MODEL_ATTRIBUTES = {
@@ -206,42 +211,217 @@
       <a-box width="0.16" height="0.1" depth="0.16" color="#e8c14a" position="0 0.34 0"></a-box>
     `;
 
+    /* ---------------------------------------------------------------------
+       LIBRARIES (pinned to exact versions - do NOT change to "latest")
+       Versions from the official MindAR docs installation page. They load in
+       this order: A-Frame first, then MindAR, then aframe-extras (which plays
+       the GLB animation; 7.4.0 is the newest one built for A-Frame 1.5.0).
+       --------------------------------------------------------------------- */
+    const LIBRARIES = [
+      "https://aframe.io/releases/1.5.0/aframe.min.js",
+      "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js",
+      "https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js",
+    ];
+    const HDR_LOADER = "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/loaders/RGBELoader.js";
+
     /* =================== Below here: no need to edit =================== */
 
-    const target = document.getElementById("target");
-    const loading = document.getElementById("loading");
-    const instructions = document.getElementById("instructions");
-    const errorBox = document.getElementById("error");
-    const errorText = document.getElementById("error-text");
+    const $ = (id) => document.getElementById(id);
+    const loading = $("loading"), instructions = $("instructions");
+    const song = $("song"), soundBtn = $("sound"), musicHint = $("music-hint");
+    const ADJUST = new URLSearchParams(location.search).has("adjust");
 
-    // Build the model (real or placeholder)
-    let modelEl;
-    if (USE_REAL_MODEL) {
-      const m = modelEl = document.createElement("a-gltf-model");
-      m.setAttribute("src", MODEL_SRC);
-      m.setAttribute("scale", MODEL_SCALE);
-      m.setAttribute("position", MODEL_POSITION);
-      m.setAttribute("rotation", MODEL_ROTATION);
-      for (const [name, value] of Object.entries(MODEL_ATTRIBUTES)) m.setAttribute(name, value);
-      m.addEventListener("model-error", () => {
-        console.error("Could not load", MODEL_SRC);
-        showError("The 3D model could not be loaded. Check that " + MODEL_SRC + " exists and the name is spelled exactly right.");
-      });
-      target.appendChild(m);
-    } else {
-      const g = modelEl = document.createElement("a-entity");
-      g.setAttribute("scale", MODEL_SCALE);
-      g.setAttribute("position", MODEL_POSITION);
-      g.setAttribute("rotation", MODEL_ROTATION);
-      g.innerHTML = PLACEHOLDER_HTML;
-      target.appendChild(g);
+    function showError(msg) {
+      $("error-text").textContent = msg;
+      $("error").classList.add("show");
+      loading.classList.add("hidden");
     }
 
-    // HDRI lighting. The HDRI file itself is loaded by the small module script at
-    // the bottom of the page, which then calls applyLighting().
-    let hdriStrength = HDRI_STRENGTH, hdriReady = false;
+    /* ---------- Downloading, with a progress bar ----------
+       Every file is downloaded here, so the bar can show real progress. Each
+       file's share of the bar is its download size. */
+    const jobs = [];
+    let shownPct = 0;
+    function showProgress() {
+      let total = 0, done = 0;
+      for (const j of jobs) { total += j.weight; done += j.weight * j.frac; }
+      shownPct = Math.max(shownPct, Math.floor(100 * done / total));   // never goes backwards
+      $("bar-fill").style.width = shownPct + "%";
+      $("bar-text").textContent = "Loading… " + shownPct + "%";
+    }
+    async function download(url, type) {
+      const job = { weight: 400000, frac: 0 };
+      jobs.push(job);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(url + " (" + res.status + ")");
+      const len = +res.headers.get("content-length") || 0;
+      // Servers often compress files, so the bytes we receive can be more than
+      // content-length. This guesses the real size so the bar moves smoothly.
+      const compressed = !!res.headers.get("content-encoding") || new URL(url, location.href).origin !== location.origin;
+      const expected = len ? len * (compressed ? (url.endsWith(".js") ? 4 : 1.8) : 1) : 0;
+      if (len) job.weight = len;
+      let blob;
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader(), chunks = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value); got += value.length;
+          job.frac = Math.min(0.97, expected ? got / expected : got / (got + 500000));
+          showProgress();
+        }
+        blob = new Blob(chunks, { type: type || res.headers.get("content-type") || "" });
+      } else {
+        blob = await res.blob();
+        if (type) blob = new Blob([blob], { type });
+      }
+      job.frac = 1; showProgress();
+      return URL.createObjectURL(blob);
+    }
+    function addScript(url) {
+      return new Promise((ok, fail) => {
+        const s = document.createElement("script");
+        s.src = url; s.onload = ok; s.onerror = () => fail(new Error("script"));
+        document.head.appendChild(s);
+      });
+    }
+    const AUDIO_TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg" };
+
+    /* ---------- Music ----------
+       Phones only allow sound once the person has tapped the page. Where the
+       phone allows it, the song starts by itself as soon as the sticker is
+       found. Otherwise "Tap screen to play music" shows at the bottom until the
+       first tap; from then on the music plays whenever the sticker is found. */
+    let musicOn = !!SONG_SRC, found = false, soundAllowed = false, cameraOn = false;
+    function updateHint() { musicHint.classList.toggle("show", cameraOn && musicOn && !soundAllowed); }
+    function noteResult(promise) {
+      promise.then(() => { soundAllowed = true; updateHint(); })
+             .catch((e) => { if (e.name !== "NotAllowedError") soundAllowed = true; updateHint(); });
+    }
+    function startMusic() {
+      if (!musicOn || !found) return;
+      noteResult(song.play());
+    }
+    function unlockSound() {          // play + pause straight away = sound is allowed from now on
+      const p = song.play(); song.pause();
+      noteResult(p);
+    }
+    function onTap(e) {
+      if (soundBtn.contains(e.target)) return;      // the music button handles itself
+      if (found && musicOn) { if (song.paused) startMusic(); }
+      else if (!soundAllowed) unlockSound();
+    }
+    document.addEventListener("touchend", onTap);
+    document.addEventListener("click", onTap);
+    soundBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      musicOn = !musicOn;
+      soundBtn.innerHTML = musicOn ? "&#128266;" : "&#128263;";
+      if (musicOn) { if (found) startMusic(); else unlockSound(); } else song.pause();
+      updateHint();
+    });
+
+    /* ---------- Start-up ---------- */
+    let modelEl, sceneEl, hdriStrength = HDRI_STRENGTH, hdriReady = false;
+
+    (async function boot() {
+      // 1. Download everything at once (libraries + your files)
+      let libs, files;
+      try {
+        const want = (src, type) => src ? download(src, type) : Promise.resolve("");
+        [libs, files] = await Promise.all([
+          Promise.all(LIBRARIES.map((u) => download(u, "text/javascript"))),
+          Promise.all([
+            want(TARGET_SRC),
+            want(USE_REAL_MODEL ? MODEL_SRC : ""),
+            want(HDRI_SRC),
+            want(SONG_SRC, AUDIO_TYPES[SONG_SRC.split(".").pop().toLowerCase()]),
+          ]),
+        ]);
+      } catch (err) {
+        console.error("Download failed:", err);
+        showError("Something didn't download. Please check your internet connection and reload this page.");
+        return;
+      }
+      const [targetUrl, modelUrl, hdriUrl, songUrl] = files;
+      $("bar-text").textContent = "Starting camera…";
+
+      // 2. Start the libraries, in order
+      try { for (const u of libs) await addScript(u); }
+      catch (err) { showError("Something went wrong while starting. Please reload this page."); return; }
+      if (songUrl) song.src = songUrl;
+
+      // 3. Build the AR scene from the template
+      const frag = $("scene-template").content.cloneNode(true);
+      sceneEl = frag.querySelector("a-scene");
+      sceneEl.setAttribute("mindar-image",
+        `imageTargetSrc: ${targetUrl}; autoStart: true; uiLoading: no; uiScanning: no; uiError: no;`);
+      const target = frag.querySelector("#target");
+
+      if (USE_REAL_MODEL) {
+        modelEl = document.createElement("a-gltf-model");
+        modelEl.setAttribute("src", modelUrl);
+        for (const [name, value] of Object.entries(MODEL_ATTRIBUTES)) modelEl.setAttribute(name, value);
+        modelEl.addEventListener("model-error", () => {
+          console.error("Could not load", MODEL_SRC);
+          showError("The 3D model could not be loaded. Check that " + MODEL_SRC + " exists and the name is spelled exactly right.");
+        });
+      } else {
+        modelEl = document.createElement("a-entity");
+        modelEl.innerHTML = PLACEHOLDER_HTML;
+      }
+      modelEl.setAttribute("scale", MODEL_SCALE);
+      modelEl.setAttribute("position", MODEL_POSITION);
+      modelEl.setAttribute("rotation", MODEL_ROTATION);
+      modelEl.addEventListener("model-loaded", applyLighting);
+      target.appendChild(modelEl);
+
+      // Camera ready: hide the loading screen, show the instructions
+      sceneEl.addEventListener("arReady", () => {
+        loading.classList.add("hidden");
+        if (!ADJUST) instructions.classList.add("show");
+        if (musicOn) soundBtn.classList.add("show");
+        cameraOn = true;
+        if (musicOn && !soundAllowed) unlockSound();   // finds out whether the phone needs a tap first
+        updateHint();
+      });
+      sceneEl.addEventListener("arError", () => {
+        let msg = "We couldn't start the camera. Please allow camera access in your browser settings and reload this page.";
+        if (!window.isSecureContext) msg = "This page must be opened over HTTPS to use the camera.";
+        showError(msg);
+      });
+
+      // Sticker found / lost
+      target.addEventListener("targetFound", () => { found = true; instructions.classList.remove("show"); startMusic(); });
+      target.addEventListener("targetLost", () => { found = false; if (!ADJUST) instructions.classList.add("show"); song.pause(); });
+
+      // HDRI lighting (if it can't load, e.g. on a very old phone, the normal lights stay on)
+      const hdrLoader = hdriUrl ? import(HDR_LOADER).catch((e) => console.warn("HDR loader failed", e)) : null;
+      sceneEl.addEventListener("loaded", () => { if (hdrLoader) loadHDRI(hdrLoader, hdriUrl); });
+
+      $("ar-container").appendChild(frag);
+      if (ADJUST) setupAdjust();
+    })();
+
+    async function loadHDRI(loaderModule, url) {
+      try {
+        const { RGBELoader } = await loaderModule;
+        const T = AFRAME.THREE, renderer = sceneEl.renderer;
+        const hdr = await new RGBELoader().loadAsync(url);
+        const pmrem = new T.PMREMGenerator(renderer);
+        sceneEl.object3D.environment = pmrem.fromEquirectangular(hdr).texture;
+        hdr.dispose(); pmrem.dispose();
+        renderer.toneMapping = T.ACESFilmicToneMapping;   // softens bright highlights, like a camera
+        renderer.toneMappingExposure = window.adjustExposure ?? HDRI_EXPOSURE;
+        $("ambient-light").setAttribute("intensity", 0);
+        $("key-light").setAttribute("intensity", HDRI_EXTRA_LIGHT);
+        hdriReady = true;
+        applyLighting();
+      } catch (err) { console.warn("HDRI could not be loaded, using normal lights.", err); }
+    }
     function applyLighting() {
-      if (!hdriReady) return;
+      if (!hdriReady || !modelEl) return;
       modelEl.object3D.traverse((o) => {
         if (!o.material) return;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((mat) => {
@@ -249,13 +429,20 @@
         });
       });
     }
-    modelEl.addEventListener("model-loaded", applyLighting);
 
-    function showError(msg) {
-      errorText.textContent = msg;
-      errorBox.classList.add("show");
-      loading.classList.add("hidden");
+    /* ---------- Music + dance, kept in step ----------
+       The song and the dance are the same length (about 45 s). The dance is
+       always lined up with the song's position, so they never drift apart.
+       Losing the sticker pauses the song; finding it again carries on from there. */
+    function syncDance() {
+      const mix = modelEl && modelEl.components && modelEl.components["animation-mixer"];
+      if (!mix || !mix.mixer || !mix.activeActions.length) return;
+      const action = mix.activeActions[0];
+      const songPos = song.currentTime % action.getClip().duration;
+      if (Math.abs(action.time - songPos) > 0.1) mix.mixer.setTime(songPos);
     }
+    song.addEventListener("playing", syncDance);
+    song.addEventListener("timeupdate", syncDance);   // a few times a second
 
     /* ---------------------------------------------------------------------
        ADJUST MODE: open the page with ?adjust on the end, e.g.
@@ -265,8 +452,7 @@
        MODEL_... and HDRI_... lines above.
        Your slider positions are remembered on that phone until you tap Reset.
        --------------------------------------------------------------------- */
-    if (new URLSearchParams(location.search).has("adjust")) {
-      const $ = (id) => document.getElementById(id);
+    function setupAdjust() {
       const nums = (s) => s.trim().split(/\s+/).map(Number);
       const fromFile = () => ({ scale: nums(MODEL_SCALE)[0], pos: nums(MODEL_POSITION), rot: nums(MODEL_ROTATION), cm: 6,
                                 env: HDRI_STRENGTH, exp: HDRI_EXPOSURE });
@@ -304,7 +490,7 @@
         const env = Math.round(st.env * 100) / 100, exp = Math.round(st.exp * 100) / 100;
         $("v-env").textContent = env; $("v-exp").textContent = exp;
         hdriStrength = env; applyLighting(); window.adjustExposure = exp;
-        const sc = document.querySelector("a-scene"); if (sc.renderer && hdriReady) sc.renderer.toneMappingExposure = exp;
+        if (sceneEl.renderer && hdriReady) sceneEl.renderer.toneMappingExposure = exp;
         $("v-cm").textContent = size
           ? `${(size.x * s * st.cm).toFixed(1)} cm wide × ${(size.y * s * st.cm).toFixed(1)} cm tall` : "(loading…)";
         $("a-out").textContent =
@@ -338,100 +524,11 @@
       };
 
       $("adjust").hidden = false;
-      instructions.style.display = "none";
+      document.body.classList.add("adjusting");
       fillSliders(); apply();
       modelEl.addEventListener("model-loaded", () => setTimeout(measure, 0));
       if (!USE_REAL_MODEL) setTimeout(measure, 1500);
     }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      const scene = document.querySelector("a-scene");
-
-      // Camera + target are ready: hide loading screen, show instructions
-      scene.addEventListener("arReady", () => {
-        loading.classList.add("hidden");
-        instructions.classList.add("show");
-      });
-
-      // Camera blocked / not available
-      scene.addEventListener("arError", () => {
-        let msg = "We couldn't start the camera. Please allow camera access in your browser settings and reload this page.";
-        if (!window.isSecureContext) msg = "This page must be opened over HTTPS to use the camera.";
-        showError(msg);
-      });
-
-      // ---------- Music + dance, kept in step ----------
-      // The song and the dance are the same length (about 45 s). The dance is
-      // always lined up with the song's position, so they never drift apart.
-      // Losing the sticker pauses the song; finding it again carries on from there.
-      const song = document.getElementById("song");
-      const soundBtn = document.getElementById("sound");
-      const tapHint = document.getElementById("tap-hint");
-      let musicOn = true, found = false;
-
-      function syncDance() {
-        const m = target.querySelector("a-gltf-model");
-        const mix = m && m.components["animation-mixer"];
-        if (!mix || !mix.mixer || !mix.activeActions.length) return;
-        const action = mix.activeActions[0];
-        const songPos = song.currentTime % action.getClip().duration;
-        if (Math.abs(action.time - songPos) > 0.1) mix.mixer.setTime(songPos);
-      }
-      song.addEventListener("playing", syncDance);
-      song.addEventListener("timeupdate", syncDance);   // a few times a second
-
-      function startMusic() {
-        if (!musicOn || !found) return;
-        song.play().then(() => tapHint.classList.remove("show"))
-                   .catch(() => tapHint.classList.add("show"));   // phone wants a tap first
-      }
-
-      // Phones only allow sound after a tap. Any tap starts the song (or, if the
-      // sticker hasn't been found yet, unlocks it so it can start later by itself).
-      function onTap(e) {
-        if (soundBtn.contains(e.target) || !song.paused) return;
-        if (found && musicOn) startMusic();
-        else { song.play().catch(() => {}); song.pause(); }
-      }
-      document.addEventListener("touchend", onTap);
-      document.addEventListener("click", onTap);
-
-      scene.addEventListener("arReady", () => soundBtn.classList.add("show"));
-      soundBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        musicOn = !musicOn;
-        soundBtn.innerHTML = musicOn ? "&#128266;" : "&#128263;";
-        if (musicOn) startMusic(); else { song.pause(); tapHint.classList.remove("show"); }
-      });
-
-      // Sticker found / lost
-      target.addEventListener("targetFound", () => { found = true; instructions.classList.remove("show"); startMusic(); });
-      target.addEventListener("targetLost", () => { found = false; instructions.classList.add("show"); song.pause(); tapHint.classList.remove("show"); });
-    });
-  </script>
-
-  <!-- Loads the HDRI (see LIGHTING settings above). If it can't load, for example on
-       a very old phone, the model still shows with the normal lights. -->
-  <script type="module">
-    import { RGBELoader } from "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/loaders/RGBELoader.js";
-
-    const scene = document.querySelector("a-scene");
-    function loadHDRI() {
-      if (!HDRI_SRC) return;
-      const T = AFRAME.THREE, renderer = scene.renderer;
-      new RGBELoader().load(HDRI_SRC, (hdr) => {
-        const pmrem = new T.PMREMGenerator(renderer);
-        scene.object3D.environment = pmrem.fromEquirectangular(hdr).texture;
-        hdr.dispose(); pmrem.dispose();
-        renderer.toneMapping = T.ACESFilmicToneMapping;   // softens bright highlights, like a camera
-        renderer.toneMappingExposure = window.adjustExposure ?? HDRI_EXPOSURE;
-        document.getElementById("ambient-light").setAttribute("intensity", 0);
-        document.getElementById("key-light").setAttribute("intensity", HDRI_EXTRA_LIGHT);
-        hdriReady = true;
-        applyLighting();
-      }, undefined, (err) => console.warn("HDRI could not be loaded, using normal lights.", err));
-    }
-    if (scene.hasLoaded) loadHDRI(); else scene.addEventListener("loaded", loadHDRI);
   </script>
 </body>
 </html>

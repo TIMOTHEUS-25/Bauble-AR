@@ -34,7 +34,9 @@ Only people with `?adjust` on the end see the sliders; the QR code doesn't inclu
 
 **Lighting (HDRI)**: the model is lit by `assets/environment.hdr`. Tweak `HDRI_STRENGTH` (reflections) and `HDRI_EXPOSURE` (brightness) in `index.html`, or use the Reflections/Brightness sliders in `?adjust` mode. To swap the HDRI, download a 1K `.hdr` from polyhaven.com and save it as `assets/environment.hdr`. Set `HDRI_SRC = ""` to turn it off.
 
-**Music and dance**: `assets/song.mp3` plays when the sticker is found and pauses when it's lost. The dance in `model.glb` is kept in step with the song, so keep both the same length. Phones need one tap on the screen before sound can play; the page shows a "Tap the screen for music" hint.
+**Music and dance**: `assets/song.mp3` plays when the sticker is found and pauses when it's lost. The dance in `model.glb` is kept in step with the song, so keep both the same length. Where the phone allows it (e.g. Android Chrome while the camera is on), the music starts by itself. Otherwise "Tap screen to play music" shows at the bottom until the first tap.
+
+**Loading bar**: the page downloads the libraries and all files in `assets/` itself, so the loading screen can show real progress. The library versions are in the `LIBRARIES` list near the top of the script in `index.html`.
 
 **Change the sticker image**: compile a new `.mind` at https://hiukim.github.io/mind-ar-js-doc/tools/compile, replace `assets/target.mind`, and print the new sticker.
 
