@@ -62,6 +62,19 @@
       background: rgba(0,0,0,.6); color: #fff; font-size: 15px; display: none; }
     #tap-hint.show { display: block; }
 
+    /* ---------- Adjust mode (open the page with ?adjust at the end) ---------- */
+    #adjust { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 52vh; overflow-y: auto;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.72); color: #fff;
+      font-size: 14px; touch-action: auto; -webkit-user-select: text; user-select: text; }
+    #adjust[hidden] { display: none; }
+    #adjust .row { display: grid; grid-template-columns: 92px 1fr 54px; align-items: center; gap: 8px; margin: 5px 0; }
+    #adjust input[type=range] { width: 100%; height: 28px; }
+    #adjust .val { text-align: right; font-variant-numeric: tabular-nums; }
+    #adjust .info { margin: 8px 0; line-height: 1.4; }
+    #adjust input[type=number] { width: 56px; font-size: 15px; }
+    #adjust button { font-size: 15px; padding: 8px 14px; margin: 4px 6px 4px 0; border-radius: 8px; border: 0; }
+    #adjust pre { white-space: pre-wrap; font-size: 12px; margin: 6px 0 0; background: rgba(255,255,255,.1); padding: 6px; border-radius: 6px; }
+
     /* ---------- Error message ---------- */
     #error { position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column; align-items: center;
       justify-content: center; text-align: center; padding: 28px; background: #0b3d2e; color: #fff; }
@@ -87,6 +100,20 @@
   <button id="sound" aria-label="Music on or off">&#128266;</button>
   <div id="tap-hint">&#127925; Tap the screen for music</div>
   <audio id="song" src="assets/song.mp3" loop preload="auto" playsinline></audio>
+
+  <!-- Adjust mode: only shown when the address ends in ?adjust -->
+  <div id="adjust" hidden>
+    <div class="row"><label for="a-scale">Size</label><input type="range" id="a-scale" min="0" max="1000" step="any"><span class="val" id="v-scale"></span></div>
+    <div class="row"><label for="a-x">Left / right</label><input type="range" id="a-x" min="-1.5" max="1.5" step="0.005"><span class="val" id="v-x"></span></div>
+    <div class="row"><label for="a-y">Down / up</label><input type="range" id="a-y" min="-1.5" max="1.5" step="0.005"><span class="val" id="v-y"></span></div>
+    <div class="row"><label for="a-z">Out from sticker</label><input type="range" id="a-z" min="-0.5" max="2" step="0.005"><span class="val" id="v-z"></span></div>
+    <div class="row"><label for="a-ry">Turn</label><input type="range" id="a-ry" min="-180" max="180" step="1"><span class="val" id="v-ry"></span></div>
+    <div class="row"><label for="a-rx">Tilt</label><input type="range" id="a-rx" min="-180" max="180" step="1"><span class="val" id="v-rx"></span></div>
+    <div class="info">Sticker width: <input type="number" id="a-sticker" min="1" step="0.5" inputmode="decimal"> cm
+      &rarr; model is about <b id="v-cm">&hellip;</b></div>
+    <button id="a-copy">Copy settings</button><button id="a-reset">Reset</button>
+    <pre id="a-out"></pre>
+  </div>
 
   <!-- Error message (camera blocked, etc.) -->
   <div id="error">
@@ -166,8 +193,9 @@
     const errorText = document.getElementById("error-text");
 
     // Build the model (real or placeholder)
+    let modelEl;
     if (USE_REAL_MODEL) {
-      const m = document.createElement("a-gltf-model");
+      const m = modelEl = document.createElement("a-gltf-model");
       m.setAttribute("src", MODEL_SRC);
       m.setAttribute("scale", MODEL_SCALE);
       m.setAttribute("position", MODEL_POSITION);
@@ -179,7 +207,7 @@
       });
       target.appendChild(m);
     } else {
-      const g = document.createElement("a-entity");
+      const g = modelEl = document.createElement("a-entity");
       g.setAttribute("scale", MODEL_SCALE);
       g.setAttribute("position", MODEL_POSITION);
       g.setAttribute("rotation", MODEL_ROTATION);
@@ -191,6 +219,81 @@
       errorText.textContent = msg;
       errorBox.classList.add("show");
       loading.classList.add("hidden");
+    }
+
+    /* ---------------------------------------------------------------------
+       ADJUST MODE: open the page with ?adjust on the end, e.g.
+       https://timotheus-25.github.io/Bauble-AR/?adjust
+       Sliders move/resize the model live while it sits on the sticker. Tap
+       "Copy settings" and paste the three lines over the EDIT ME lines above.
+       Your slider positions are remembered on that phone until you tap Reset.
+       --------------------------------------------------------------------- */
+    if (new URLSearchParams(location.search).has("adjust")) {
+      const $ = (id) => document.getElementById(id);
+      const nums = (s) => s.trim().split(/\s+/).map(Number);
+      const fromFile = () => ({ scale: nums(MODEL_SCALE)[0], pos: nums(MODEL_POSITION), rot: nums(MODEL_ROTATION), cm: 6 });
+      let st = Object.assign(fromFile(), JSON.parse(localStorage.getItem("baubleAdjust") || "{}"));
+      let size = null;   // model width/height at scale 1, in sticker widths
+
+      // Size slider is logarithmic (0.01 .. 10) so small and big models are both easy to set
+      const toSlider = (v) => Math.log10(v / 0.01) / 3 * 1000;
+      const fromSlider = (n) => 0.01 * Math.pow(10, n / 1000 * 3);
+      const r3 = (v) => Math.round(v * 1000) / 1000;
+
+      function measure() {
+        // Measures the model in its own space (independent of tracking and of MODEL_SCALE)
+        const T = AFRAME.THREE, box = new T.Box3(), root = modelEl.object3D;
+        root.traverse((o) => {
+          if (!o.geometry) return;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          const rel = new T.Matrix4();
+          for (let n = o; n && n !== root; n = n.parent) { n.updateMatrix(); rel.premultiply(n.matrix); }
+          box.union(o.geometry.boundingBox.clone().applyMatrix4(rel));
+        });
+        if (!box.isEmpty()) { size = box.getSize(new T.Vector3()); apply(); }
+      }
+
+      function apply() {
+        const s = r3(st.scale), [x, y, z] = st.pos.map(r3), rot = st.rot.map(Math.round);
+        modelEl.setAttribute("scale", `${s} ${s} ${s}`);
+        modelEl.setAttribute("position", `${x} ${y} ${z}`);
+        modelEl.setAttribute("rotation", rot.join(" "));
+        $("v-scale").textContent = s; $("v-x").textContent = x; $("v-y").textContent = y; $("v-z").textContent = z;
+        $("v-ry").textContent = rot[1] + "°"; $("v-rx").textContent = rot[0] + "°";
+        $("v-cm").textContent = size
+          ? `${(size.x * s * st.cm).toFixed(1)} cm wide × ${(size.y * s * st.cm).toFixed(1)} cm tall` : "(loading…)";
+        $("a-out").textContent =
+          `const MODEL_SCALE    = "${s} ${s} ${s}";\nconst MODEL_POSITION = "${x} ${y} ${z}";\nconst MODEL_ROTATION = "${rot.join(" ")}";`;
+        localStorage.setItem("baubleAdjust", JSON.stringify(st));
+      }
+
+      function fillSliders() {
+        $("a-scale").value = toSlider(st.scale);
+        $("a-x").value = st.pos[0]; $("a-y").value = st.pos[1]; $("a-z").value = st.pos[2];
+        $("a-rx").value = st.rot[0]; $("a-ry").value = st.rot[1]; $("a-sticker").value = st.cm;
+      }
+
+      $("a-scale").oninput = (e) => { st.scale = fromSlider(+e.target.value); apply(); };
+      $("a-x").oninput = (e) => { st.pos[0] = +e.target.value; apply(); };
+      $("a-y").oninput = (e) => { st.pos[1] = +e.target.value; apply(); };
+      $("a-z").oninput = (e) => { st.pos[2] = +e.target.value; apply(); };
+      $("a-rx").oninput = (e) => { st.rot[0] = +e.target.value; apply(); };
+      $("a-ry").oninput = (e) => { st.rot[1] = +e.target.value; apply(); };
+      $("a-sticker").oninput = (e) => { if (+e.target.value > 0) { st.cm = +e.target.value; apply(); } };
+      $("a-reset").onclick = () => { localStorage.removeItem("baubleAdjust"); st = fromFile(); fillSliders(); apply(); };
+      $("a-copy").onclick = () => {
+        const text = $("a-out").textContent, btn = $("a-copy");
+        const done = () => { btn.textContent = "Copied!"; setTimeout(() => btn.textContent = "Copy settings", 1500); };
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          getSelection().selectAllChildren($("a-out"));   // fallback: text is selected, use the phone's Copy
+        });
+      };
+
+      $("adjust").hidden = false;
+      instructions.style.display = "none";
+      fillSliders(); apply();
+      modelEl.addEventListener("model-loaded", () => setTimeout(measure, 0));
+      if (!USE_REAL_MODEL) setTimeout(measure, 1500);
     }
 
     document.addEventListener("DOMContentLoaded", () => {

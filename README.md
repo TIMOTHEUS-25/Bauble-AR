@@ -24,6 +24,12 @@ Repo: https://github.com/TIMOTHEUS-25/Bauble-AR
 2. In `index.html`, change `const USE_REAL_MODEL = false;` to `true`.
 3. Tweak `MODEL_SCALE`, `MODEL_POSITION`, `MODEL_ROTATION` at the top of the script.
 
+**Resize or move the model (on your phone)**
+1. Open https://timotheus-25.github.io/Bauble-AR/?adjust on your phone and point it at the sticker.
+2. Use the sliders. Enter your sticker's real width in cm to see the model's real size.
+3. Tap **Copy settings** and paste the three lines over the `MODEL_SCALE` / `MODEL_POSITION` / `MODEL_ROTATION` lines in `index.html`, then publish (below).
+Only people with `?adjust` on the end see the sliders; the QR code doesn't include it.
+
 **Music and dance**: `assets/song.mp3` plays when the sticker is found and pauses when it's lost. The dance in `model.glb` is kept in step with the song, so keep both the same length. Phones need one tap on the screen before sound can play; the page shows a "Tap the screen for music" hint.
 
 **Change the sticker image**: compile a new `.mind` at https://hiukim.github.io/mind-ar-js-doc/tools/compile, replace `assets/target.mind`, and print the new sticker.
